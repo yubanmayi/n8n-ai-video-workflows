@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="350" viewBox="0 0 1000 350" role="img" aria-labelledby="title desc">
+  <title id="title">Cost of 100 five-second clips at 720p</title>
+  <desc id="desc">VideoToken, 13 December 2026. Wan 3.0 $22.50. HappyWan $25. Seedance 2.5 Flash $37.80. Seedance 2.5 $57.78. No reference video.</desc>
+  <rect width="1000" height="350" rx="20" fill="#101922"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#f5f8fc">
+    <g transform="translate(33 26)" fill="#72ead2">
+      <path d="M0 0 10 0 17 14 24 0 34 0 20 26 14 26Z"/>
+      <text x="47" y="21" font-size="22" font-weight="bold" fill="#fff">VideoToken</text>
+    </g>
+    <text text-anchor="end" x="959" y="47" font-size="17" fill="#acbccd">13 DEC 2026  /  USD</text>
+    <text x="34" y="101" font-size="33" font-weight="bold">How much do 100 clips cost?</text>
+    <text x="958" y="100" font-size="18" text-anchor="end" fill="#c2d2e2">5s each  ·  720p  ·  No reference video</text>
+    <path stroke="#344455" d="M36 124H962"/>
+    <g fill="#223448">
+      <rect x="265" y="151" width="569" height="17" rx="5"/>
+      <rect x="265" y="199" width="569" height="17" rx="5"/>
+      <rect x="265" y="247" width="569" height="17" rx="5"/>
+      <rect x="265" y="295" width="569" height="17" rx="5"/>
+    </g>
+    <rect x="265" y="151" width="222" height="17" rx="5" fill="#9ccaff"/>
+    <rect x="265" y="199" width="246" height="17" rx="5" fill="#72ead2"/>
+    <rect x="265" y="247" width="372" height="17" rx="5" fill="#c2b3ff"/>
+    <rect x="265" y="295" width="569" height="17" rx="5" fill="#ffbb85"/>
+    <g font-size="21">
+      <text x="36" y="167">Wan 3.0</text>
+      <text x="36" y="215">HappyWan</text>
+      <text x="36" y="263">Seedance 2.5 Flash</text>
+      <text x="36" y="311">Seedance 2.5</text>
+    </g>
+    <g font-weight="bold" font-size="23" text-anchor="end">
+      <text x="960" y="167">$22.50</text>
+      <text x="960" y="215">$25.00</text>
+      <text x="960" y="263">$37.80</text>
+      <text x="960" y="311">$57.78</text>
+    </g>
+  </g>
+</svg>

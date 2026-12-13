@@ -1,0 +1,137 @@
+{
+  "name": "AI video cost calculator | HappyWan, Seedance and Wan",
+  "nodes": [
+    {
+      "name": "Start",
+      "id": "start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Start here",
+      "id": "start-here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -35,
+        -215
+      ],
+      "parameters": {
+        "content": "## How much will a batch cost?\nNo key or payment needed. Edit **Settings**, run the workflow and open **Compare prices** in table view. Only a public GET request is sent.\n\n[Explore pricing](https://video-token.cc/tools/ai-video-api-cost-calculator?utm_source=github&utm_medium=referral&utm_campaign=n8n_video&utm_content=calculator)",
+        "width": 870,
+        "height": 175,
+        "color": 4
+      }
+    },
+    {
+      "name": "Settings",
+      "id": "settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "input-clips",
+              "name": "clips",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "input-seconds",
+              "name": "seconds",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "input-resolution",
+              "name": "resolution",
+              "value": "720p",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Live prices",
+      "id": "live-prices",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://video-token.cc/api/pricing",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "name": "Compare prices",
+      "id": "compare-prices",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function compare(data, { clips = 100, seconds = 5, resolution = '720p' } = {}) {\n  if (!Array.isArray(data)) throw Error('Expected a VideoToken pricing catalog.')\n  if (!Number.isInteger(clips) || clips < 1 || clips > 1000000)\n    throw Error('Choose an integer between 1 and 1,000,000 clips.')\n  if (!Number.isInteger(seconds) || seconds < 4 || seconds > 30)\n    throw Error('Choose 4 to 30 whole seconds for this comparison.')\n  if (!['480p', '720p', '1080p'].includes(resolution))\n    throw Error('Use 480p, 720p or 1080p.')\n\n  const models = ['happywan', 'seedance-2-5', 'seedance-2-5-flash', 'wan3.0-video']\n  const result = []\n  for (const model of models) {\n    const prices = data.find(m => m.model_name === model)?.prices ?? []\n    const price = prices.find(p => p.spec_key === resolution && p.meter === 'seconds'\n      && p.currency === 'USD' && ['all', 'no_video'].includes(p.input_mode))\n    if (!price) continue\n    const unit = Number(price.unit_size ?? 1)\n    const rate = Number(price.rate) / unit\n    if (!(unit > 0 && rate > 0 && Number.isFinite(rate))) throw Error('Invalid rate for ' + model)\n    // Round the batch once, half up. Rates are quoted to at most six decimal places.\n    const micros = Math.round(rate * 1e6)\n    if (micros < 1 || Math.abs(rate * 1e6 - micros) > 0.00001)\n      throw Error('Unexpected price precision for ' + model)\n    const total = micros * clips * seconds\n    if (!Number.isSafeInteger(total)) throw Error('Use a smaller batch.')\n    result.push({ model, resolution, seconds, clips, usd_per_second: rate,\n      batch_usd: Math.round(total / 10000) / 100 })\n  }\n  if (!result.length) throw Error('No matching per-second rates. Check the pricing catalog.')\n  return result.sort((a, b) => a.usd_per_second - b.usd_per_second)\n}\nreturn compare($input.first().json.data, $('Settings').first().json).map(json => ({ json }))"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Live prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Live prices": {
+      "main": [
+        [
+          {
+            "node": "Compare prices",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

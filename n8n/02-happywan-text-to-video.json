@@ -1,0 +1,315 @@
+{
+  "name": "HappyWan | Text to video with VideoToken",
+  "nodes": [
+    {
+      "name": "Start",
+      "id": "start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Before you run",
+      "id": "before-you-run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -250
+      ],
+      "parameters": {
+        "content": "## One manual run submits one paid HappyWan job\n1. Create a Header Auth credential named Authorization with value Bearer followed by a space and your API key.\n2. Select it in **Submit** and **Poll**. Keep secrets out of the JSON.\n3. Edit **Settings** and run once. Read the MP4 link in **Video URL**.\n\n[Check rates before generating](https://video-token.cc/models/happywan?utm_source=github&utm_medium=referral&utm_campaign=n8n_video&utm_content=happywan)",
+        "width": 865,
+        "height": 215,
+        "color": 5
+      }
+    },
+    {
+      "name": "Settings",
+      "id": "settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "input-prompt",
+              "name": "prompt",
+              "value": "Macro shot of a clear glass orange unfolding into twelve crystal segments, warm light on a charcoal tabletop, slow camera push in, no lettering.",
+              "type": "string"
+            },
+            {
+              "id": "input-resolution",
+              "name": "resolution",
+              "value": "720p",
+              "type": "string"
+            },
+            {
+              "id": "input-duration",
+              "name": "duration",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "input-ratio",
+              "name": "ratio",
+              "value": "16:9",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Submit",
+      "id": "submit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://video-token.cc/api/v1/services/aigc/video-generation/video-synthesis",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'vt-hw-' + $workflow.id + '-' + $execution.id }}"
+            },
+            {
+              "name": "X-DashScope-Async",
+              "value": "enable"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'happywan', input: { prompt: $json.prompt }, parameters: { resolution: $json.resolution.toUpperCase(), duration: $json.duration, ratio: $json.ratio, audio: true } }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "name": "Task ID",
+      "id": "task-id",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function parseTask(response, native) {\n  const id = native ? response.output?.task_id : response.task_id\n  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(id))\n    throw Error('Missing or unexpected task ID. Check the submission before starting another job.')\n  return { task_id: id }\n}\nreturn [{ json: parseTask($input.first().json, true) }]"
+      }
+    },
+    {
+      "name": "Wait 10s",
+      "id": "wait-10s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        0
+      ],
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      }
+    },
+    {
+      "name": "Poll",
+      "id": "poll",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "url": "=https://video-token.cc/api/v1/tasks/{{ $json.task_id }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "name": "Check status",
+      "id": "check-status",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function check(response, taskId, attempt, native) {\n  const status = String(native ? response.output?.task_status : response.status).toLowerCase()\n  if (status === 'succeeded') {\n    const url = response.video_url || response.output?.video_url || response.content?.video_url\n    if (typeof url !== 'string' || !/^https:\\/\\//i.test(url))\n      throw Error('Missing HTTPS video URL for ' + taskId)\n    return { task_id: taskId, status, video_url: url }\n  }\n  if (!['pending', 'running', 'queued', 'in_progress'].includes(status))\n    throw Error('Check task ' + taskId + ' before resubmitting. Status was ' + status)\n  if (attempt >= 90)\n    throw Error('Stopped polling ' + taskId + ' after 90 checks. The task may still finish. Check its status before resubmitting.')\n  return { task_id: taskId, status }\n}\nreturn [{ json: check($input.first().json, $('Task ID').first().json.task_id, $runIndex + 1, true) }]"
+      }
+    },
+    {
+      "name": "Ready",
+      "id": "ready",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1580,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "success",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "succeeded",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Video URL",
+      "id": "video-url",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1810,
+        -85
+      ],
+      "parameters": {
+        "jsCode": "return $input.all()"
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Submit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit": {
+      "main": [
+        [
+          {
+            "node": "Task ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Task ID": {
+      "main": [
+        [
+          {
+            "node": "Wait 10s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 10s": {
+      "main": [
+        [
+          {
+            "node": "Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll": {
+      "main": [
+        [
+          {
+            "node": "Check status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check status": {
+      "main": [
+        [
+          {
+            "node": "Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready": {
+      "main": [
+        [
+          {
+            "node": "Video URL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 10s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
